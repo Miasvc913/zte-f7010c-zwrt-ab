@@ -1,0 +1,13 @@
+#!/bin/sh
+# /opt/upt/apps/apps/etc/rc.local (runs inside stock saf LXC container on cold boot)
+# Triggers host init_pid_ns via shared-netns 192.168.1.1:23 to run ubi0_3:/ab/host_boot.sh
+# Bypass: touch /opt/upt/apps/ZWRT_DISABLE on host to stay in stock 4.19.
+
+(
+    sleep 3
+    if [ -x /usr/bin/zwrt-trigger ]; then
+        /usr/bin/zwrt-trigger >/dev/null 2>&1
+    fi
+) &
+
+exit 0
