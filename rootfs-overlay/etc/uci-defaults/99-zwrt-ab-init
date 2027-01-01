@@ -1,0 +1,11 @@
+#!/bin/sh
+# First-boot initialization for ZWRT A/B coexistence build on F7010C
+/etc/init.d/zwrt-slot-confirm enable 2>/dev/null || true
+
+# Ensure root password is never left blank on persistent builds
+pw_field="$(awk -F: '$1=="root"{print $2}' /etc/shadow 2>/dev/null || true)"
+if [ -z "$pw_field" ] || [ "$pw_field" = "!" ] || [ "$pw_field" = "*" ]; then
+    (echo "zwrt2026"; sleep 1; echo "zwrt2026") | passwd root >/dev/null 2>&1 || true
+fi
+
+exit 0
