@@ -1,0 +1,65 @@
+#!/bin/sh /etc/rc.common
+# ZWRT A/B slot health check, atomic confirmation, and hardware WDT disarm
+START=99
+
+DATA_DIR="/mnt/rootfs_data"
+STATE_FILE="$DATA_DIR/ab/state.env"
+
+get_slot() {
+    for tok in $(cat /proc/cmdline); do
+        case "$tok" in
+            zwrt_slot=a) echo "a"; return 0 ;;
+            zwrt_slot=b) echo "b"; return 0 ;;
+        esac
+    done
+    echo ""
+}
+
+start() {
+    local slot
+    slot="$(get_slot)"
+    [ -n "$slot" ] || {
+        logger -t zwrt-confirm "No zwrt_slot= in cmdline (RAM test mode?); stopping WDT only"
+        [ -x /sbin/zwrt-wdt ] && /sbin/zwrt-wdt stop
+        return 0
+    }
+
+    # Wait up to 20s for br-lan, dropbear, uhttpd to be healthy
+    local ok=0 i=0
+    while [ "$i" -lt 20 ]; do
+        [ -x /sbin/zwrt-wdt ] && /sbin/zwrt-wdt feed
+        if [ -d "$DATA_DIR/ab" ] && \
+           ip link show br-lan 2>/dev/null | grep -q "UP" && \
+           pidof dropbear >/dev/null 2>&1 && \
+           pidof uhttpd >/dev/null 2>&1; then
+            ok=1
+            break
+        fi
+        i=$((i + 1))
+        sleep 1
+    done
+
+    if [ "$ok" -ne 1 ]; then
+        logger -t zwrt-confirm "Health check FAILED on slot $slot; leaving WDT armed for rollback!"
+        return 1
+    fi
+
+    # Atomically confirm running slot in state.env
+    local tmp="$DATA_DIR/ab/.state.env.tmp"
+    cat > "$tmp" <<EOF
+ACTIVE=$slot
+CONFIRMED=$slot
+TRY_SLOT=
+TRY_A_FAILED=0
+TRY_B_FAILED=0
+EOF
+    sync
+    mv -f "$tmp" "$STATE_FILE"
+    sync
+
+    # Health confirmed -> disarm hardware watchdogs cleanly
+    if [ -x /sbin/zwrt-wdt ]; then
+        /sbin/zwrt-wdt stop
+        logger -t zwrt-confirm "Slot $slot CONFIRMED and hardware WDT disarmed"
+    fi
+}
