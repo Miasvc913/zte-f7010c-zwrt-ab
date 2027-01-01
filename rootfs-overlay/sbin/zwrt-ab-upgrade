@@ -1,0 +1,109 @@
+#!/bin/sh
+# zwrt-ab-upgrade: Safe 4-volume A/B upgrade tool for ZTE ZXHN F7010C
+# NEVER touches ubi0_0 (plugin_ubifs) or mtd0..mtd10 / mtd12.
+set -eu
+
+PKG="${1:-}"
+DATA_DIR="/mnt/rootfs_data"
+STATE_FILE="$DATA_DIR/ab/state.env"
+
+if [ -z "$PKG" ] || [ ! -f "$PKG" ]; then
+    echo "Usage: $0 <f7010c-ab-bundle.tar.gz>" >&2
+    exit 1
+fi
+
+cur_slot=""
+for tok in $(cat /proc/cmdline); do
+    case "$tok" in
+        zwrt_slot=a) cur_slot="a" ;;
+        zwrt_slot=b) cur_slot="b" ;;
+    esac
+done
+if [ -z "$cur_slot" ]; then
+    echo "ERROR: Not booted from an A/B slot (no zwrt_slot= in cmdline)" >&2
+    exit 1
+fi
+
+if [ "$cur_slot" = "a" ]; then
+    target_slot="b"
+    target_vol="/dev/ubi0_2"
+else
+    target_slot="a"
+    target_vol="/dev/ubi0_1"
+fi
+
+# Verify 4-volume coexistence integrity
+if [ ! -e /dev/ubi0_0 ] || [ ! -e /dev/ubi0_1 ] || [ ! -e /dev/ubi0_2 ] || [ ! -e /dev/ubi0_3 ]; then
+    echo "ERROR: Expected 4 UBI volumes (ubi0_0..ubi0_3) not present! Aborting." >&2
+    exit 1
+fi
+
+stage="/tmp/zwrt_upgrade_$$"
+mnt="/tmp/zwrt_target_$$"
+cleanup() {
+    umount "$mnt" 2>/dev/null || true
+    rm -rf "$stage" "$mnt"
+}
+trap cleanup EXIT
+
+mkdir -p "$stage" "$mnt"
+echo "[*] Extracting bundle to RAM..."
+tar -xzf "$PKG" -C "$stage"
+
+for f in Image "board_${target_slot}.dtb" rootfs.squashfs SHA256SUMS; do
+    if [ ! -s "$stage/$f" ]; then
+        echo "ERROR: Missing required bundle file: $f" >&2
+        exit 1
+    fi
+done
+
+echo "[*] Verifying bundle SHA-256..."
+(cd "$stage" && sha256sum -c SHA256SUMS)
+
+echo "[*] Mounting inactive slot $target_slot ($target_vol)..."
+mount -t ubifs "$target_vol" "$mnt"
+
+echo "[*] Writing new generation to slot $target_slot..."
+rm -f "$mnt/Image.new" "$mnt/board.dtb.new" "$mnt/rootfs.squashfs.new" "$mnt/SHA256SUMS.new"
+cp "$stage/Image" "$mnt/Image.new"
+cp "$stage/board_${target_slot}.dtb" "$mnt/board.dtb.new"
+cp "$stage/rootfs.squashfs" "$mnt/rootfs.squashfs.new"
+
+# Generate slot-specific checksum file
+(
+    cd "$mnt"
+    sha256sum Image.new | sed 's/Image.new/Image/'
+    sha256sum board.dtb.new | sed 's/board.dtb.new/board.dtb/'
+    sha256sum rootfs.squashfs.new | sed 's/rootfs.squashfs.new/rootfs.squashfs/'
+) > "$mnt/SHA256SUMS.new"
+sync
+
+mv -f "$mnt/Image.new" "$mnt/Image"
+mv -f "$mnt/board.dtb.new" "$mnt/board.dtb"
+mv -f "$mnt/rootfs.squashfs.new" "$mnt/rootfs.squashfs"
+mv -f "$mnt/SHA256SUMS.new" "$mnt/SHA256SUMS"
+sync
+
+echo "[*] Read-back verifying slot $target_slot..."
+(cd "$mnt" && sha256sum -c SHA256SUMS)
+umount "$mnt"
+
+# Clean inactive overlay for fresh generation (keep active overlay untouched)
+rm -rf "$DATA_DIR/overlay_${target_slot}/upper" "$DATA_DIR/overlay_${target_slot}/work"
+mkdir -p "$DATA_DIR/overlay_${target_slot}/upper" "$DATA_DIR/overlay_${target_slot}/work"
+
+# Update state.env atomically: try target_slot once; confirmed stays cur_slot
+tmp="$DATA_DIR/ab/.state.env.tmp"
+cat > "$tmp" <<EOF
+ACTIVE=$cur_slot
+CONFIRMED=$cur_slot
+TRY_SLOT=$target_slot
+TRY_A_FAILED=0
+TRY_B_FAILED=0
+EOF
+sync
+mv -f "$tmp" "$STATE_FILE"
+sync
+
+echo "[*] Slot $target_slot ready and armed for next boot (fallback: slot $cur_slot -> stock 4.19)."
+echo "[*] Run 'reboot' to test slot $target_slot."
