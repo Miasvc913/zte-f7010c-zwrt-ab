@@ -1,0 +1,11 @@
+#!/bin/sh /etc/rc.common
+# One-shot hardware WDT kick early in procd init so fresh-overlay first boot
+# has a full 60s window to reach S99zwrt-slot-confirm.
+START=15
+
+start() {
+    if [ -x /sbin/zwrt-wdt ]; then
+        /sbin/zwrt-wdt feed
+        logger -t zwrt-wdt-kick "Fed hardware WDT during procd boot (60s window refreshed)"
+    fi
+}
