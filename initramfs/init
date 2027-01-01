@@ -1,0 +1,90 @@
+#!/bin/sh
+export PATH=/sbin:/usr/sbin:/bin:/usr/bin
+
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+exec </dev/console >/dev/console 2>&1
+
+[ -x /sbin/zwrt-wdt ] && /sbin/zwrt-wdt feed
+
+slot="a"
+for tok in $(cat /proc/cmdline); do
+    case "$tok" in
+        zwrt_slot=a) slot="a" ;;
+        zwrt_slot=b) slot="b" ;;
+    esac
+done
+
+if [ "$slot" = "b" ]; then
+    slot_vol="/dev/ubi0_2"
+else
+    slot_vol="/dev/ubi0_1"
+fi
+
+echo "[zwrt-init] Attaching UBI mtd11 (plugin_data) for slot=$slot..."
+i=0
+while [ "$i" -lt 10 ]; do
+    [ -c /dev/ubi_ctrl ] && break
+    sleep 1
+    i=$((i + 1))
+done
+
+if [ ! -e "$slot_vol" ]; then
+    ubiattach -p /dev/mtd11 || ubiattach -m 11
+fi
+
+i=0
+while [ "$i" -lt 10 ]; do
+    [ -e "$slot_vol" ] && [ -e /dev/ubi0_3 ] && break
+    sleep 1
+    i=$((i + 1))
+done
+
+[ -x /sbin/zwrt-wdt ] && /sbin/zwrt-wdt feed
+
+if [ ! -e "$slot_vol" ] || [ ! -e /dev/ubi0_3 ]; then
+    echo "[zwrt-init] ERROR: Missing $slot_vol or /dev/ubi0_3! Waiting for WDT rollback."
+    sleep 120
+fi
+
+echo "[zwrt-init] Mounting slot=$slot ($slot_vol) ro..."
+if ! mount -t ubifs -o ro "$slot_vol" /slot; then
+    echo "[zwrt-init] ERROR: mount $slot_vol failed! Waiting for WDT rollback."
+    sleep 120
+fi
+
+if [ ! -f /slot/rootfs.squashfs ]; then
+    echo "[zwrt-init] ERROR: /slot/rootfs.squashfs missing! Waiting for WDT rollback."
+    sleep 120
+fi
+
+echo "[zwrt-init] Loop-mounting /slot/rootfs.squashfs ro..."
+if ! mount -t squashfs -o ro,loop /slot/rootfs.squashfs /rom; then
+    echo "[zwrt-init] ERROR: loop mount rootfs.squashfs failed! Waiting for WDT rollback."
+    sleep 120
+fi
+
+echo "[zwrt-init] Mounting rootfs_data (/dev/ubi0_3) rw..."
+if ! mount -t ubifs /dev/ubi0_3 /data; then
+    echo "[zwrt-init] ERROR: mount ubi0_3 failed! Waiting for WDT rollback."
+    sleep 120
+fi
+
+mkdir -p "/data/overlay_${slot}/upper" "/data/overlay_${slot}/work"
+if ! mount -t overlay overlay -o "lowerdir=/rom,upperdir=/data/overlay_${slot}/upper,workdir=/data/overlay_${slot}/work" /newroot; then
+    echo "[zwrt-init] ERROR: overlay mount failed! Waiting for WDT rollback."
+    sleep 120
+fi
+
+mkdir -p /newroot/rom /newroot/mnt/rootfs_data /newroot/mnt/slot /newroot/proc /newroot/sys /newroot/dev
+mount --move /rom /newroot/rom
+mount --move /data /newroot/mnt/rootfs_data
+mount --move /slot /newroot/mnt/slot
+mount --move /proc /newroot/proc
+mount --move /sys /newroot/sys
+mount --move /dev /newroot/dev
+
+[ -x /sbin/zwrt-wdt ] && /sbin/zwrt-wdt feed
+echo "[zwrt-init] Switching root to ZWRT slot=$slot..."
+exec switch_root /newroot /sbin/init
