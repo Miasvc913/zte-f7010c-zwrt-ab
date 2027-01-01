@@ -1,0 +1,678 @@
+/dts-v1/;
+
+/ {
+	compatible = "zte,f7010c\0zte,zx279131";
+	#address-cells = <0x02>;
+	#size-cells = <0x02>;
+	interrupt-parent = <0x01>;
+	model = "ZTE ZXHN F7010C V1.0";
+
+	oscillator-25m {
+		compatible = "fixed-clock";
+		#clock-cells = <0x00>;
+		clock-frequency = <0x17d7840>;
+		phandle = <0x09>;
+	};
+
+	clock-pll-lsp-2000m {
+		compatible = "fixed-clock";
+		#clock-cells = <0x00>;
+		clock-frequency = <0x77359400>;
+		clock-output-names = "pll_lsp_2000m";
+		phandle = <0x0a>;
+	};
+
+	clock-pll-1376m256 {
+		compatible = "fixed-clock";
+		#clock-cells = <0x00>;
+		clock-frequency = "R\b\0";
+		clock-output-names = "pll_1376m_clk";
+		phandle = <0x0b>;
+	};
+
+	clock-pll-fpp-2500m {
+		compatible = "fixed-clock";
+		#clock-cells = <0x00>;
+		clock-frequency = <0x9502f900>;
+		clock-output-names = "pll_fpp_2500m_clk";
+		phandle = <0x0c>;
+	};
+
+	clock-nand-wclk {
+		compatible = "fixed-clock";
+		#clock-cells = <0x00>;
+		clock-frequency = <0x17d7840>;
+		clock-output-names = "nand_wclk";
+		phandle = <0x04>;
+	};
+
+	clock-nand-xclk {
+		compatible = "fixed-clock";
+		#clock-cells = <0x00>;
+		clock-frequency = <0x5f5e100>;
+		clock-output-names = "nand_xclk";
+		phandle = <0x05>;
+	};
+
+	clock-nand-ecc-clk {
+		compatible = "fixed-clock";
+		#clock-cells = <0x00>;
+		clock-frequency = <0x5f5e100>;
+		clock-output-names = "nand_ecc_clk";
+		phandle = <0x06>;
+	};
+
+	opp-table-cpu {
+		compatible = "operating-points-v2";
+		opp-shared;
+		phandle = <0x03>;
+
+		opp-500000000 {
+			opp-hz = <0x00 0x1dcd6500>;
+			clock-latency-ns = <0x493e0>;
+		};
+
+		opp-688128000 {
+			opp-hz = <0x00 0x29040000>;
+			clock-latency-ns = <0x493e0>;
+		};
+
+		opp-900000000 {
+			opp-hz = <0x00 0x35a4e900>;
+			clock-latency-ns = <0x493e0>;
+		};
+
+		opp-1000000000 {
+			opp-hz = <0x00 0x3b9aca00>;
+			clock-latency-ns = <0x493e0>;
+		};
+
+		opp-1100000000 {
+			opp-hz = <0x00 0x4190ab00>;
+			clock-latency-ns = <0x4baf0>;
+		};
+
+		opp-1200000000 {
+			opp-hz = <0x00 0x47868c00>;
+			clock-latency-ns = <0x46cd0>;
+		};
+	};
+
+	cpus {
+		#address-cells = <0x02>;
+		#size-cells = <0x00>;
+
+		cpu@0 {
+			compatible = "arm,cortex-a53";
+			device_type = "cpu";
+			reg = <0x00 0x00>;
+			clocks = <0x02 0x10>;
+			operating-points-v2 = <0x03>;
+			enable-method = "psci";
+		};
+
+		cpu@1 {
+			compatible = "arm,cortex-a53";
+			device_type = "cpu";
+			reg = <0x00 0x01>;
+			clocks = <0x02 0x10>;
+			operating-points-v2 = <0x03>;
+			enable-method = "psci";
+		};
+	};
+
+	psci {
+		compatible = "arm,psci-0.2";
+		method = "smc";
+	};
+
+	interrupt-controller@500000 {
+		compatible = "arm,gic-v3";
+		#address-cells = <0x02>;
+		#size-cells = <0x02>;
+		#interrupt-cells = <0x03>;
+		interrupt-controller;
+		reg = <0x00 0x500000 0x00 0x10000 0x00 0x540000 0x00 0x80000>;
+		interrupts = <0x01 0x09 0x04>;
+		phandle = <0x01>;
+	};
+
+	timer {
+		compatible = "arm,armv8-timer";
+		interrupts = <0x01 0x0d 0x308 0x01 0x0e 0x308 0x01 0x0b 0x308 0x01 0x0a 0x308>;
+	};
+
+	soc {
+		compatible = "simple-bus";
+		#address-cells = <0x02>;
+		#size-cells = <0x02>;
+		ranges;
+
+		nand-controller@1000000 {
+			compatible = "zxic,zx-denali-nand\0denali,denali-nand-dt";
+			reg = <0x00 0x1000000 0x00 0x80000 0x00 0x1080000 0x00 0x80000>;
+			reg-names = "denali_reg\0nand_data";
+			interrupts = <0x00 0x23 0x04>;
+			clocks = <0x04 0x05 0x06>;
+			clock-names = "nand\0nand_x\0ecc";
+			bbt-use-ram;
+			nand-ecc-strength-mask = <0x300000>;
+			#address-cells = <0x01>;
+			#size-cells = <0x00>;
+			status = "disabled";
+		};
+
+		clock-controller@10d00000 {
+			compatible = "zte,zx279133-lsp-clk\0syscon";
+			reg = <0x00 0x10d00000 0x00 0x100>;
+			clocks = <0x02 0x02 0x02 0x01 0x02 0x00 0x02 0x06>;
+			clock-names = "pclk\0wclk25\0wclk100\0spifc_wclk";
+			#clock-cells = <0x01>;
+			#reset-cells = <0x01>;
+			phandle = <0x07>;
+		};
+
+		serial@10d0d000 {
+			compatible = "zte,zx279133-uart\0arm,pl011\0arm,primecell";
+			arm,primecell-periphid = <0x1feffe>;
+			reg = <0x00 0x10d0d000 0x00 0x1000>;
+			interrupts = <0x00 0x0c 0x04>;
+			clocks = <0x07 0x01 0x07 0x00>;
+			clock-names = "uartclk\0apb_pclk";
+			resets = <0x07 0x00>;
+			assigned-clocks = <0x07 0x01>;
+			assigned-clock-parents = <0x02 0x01>;
+			assigned-clock-rates = <0x17d7840>;
+			status = "okay";
+		};
+
+		gpio@10d10000 {
+			compatible = "zte,zx279133-gpio";
+			reg = <0x00 0x10d10000 0x00 0x40>;
+			interrupts = <0x00 0x22 0x04>;
+			gpio-controller;
+			#gpio-cells = <0x02>;
+			gpio-ranges = <0x08 0x00 0x0e 0x01 0x08 0x01 0x00 0x0e 0x08 0x0f 0x0f 0x01>;
+			ngpios = <0x10>;
+			interrupt-controller;
+			#interrupt-cells = <0x02>;
+			phandle = <0x16>;
+		};
+
+		gpio@10d10040 {
+			compatible = "zte,zx279133-gpio";
+			reg = <0x00 0x10d10040 0x00 0x40>;
+			gpio-controller;
+			#gpio-cells = <0x02>;
+			gpio-ranges = <0x08 0x00 0x10 0x09 0x08 0x09 0x42 0x04 0x08 0x0d 0x19 0x03>;
+			ngpios = <0x10>;
+			phandle = <0x15>;
+		};
+
+		gpio@10d10080 {
+			compatible = "zte,zx279133-gpio";
+			reg = <0x00 0x10d10080 0x00 0x40>;
+			interrupts = <0x00 0x24 0x04>;
+			gpio-controller;
+			#gpio-cells = <0x02>;
+			gpio-ranges = <0x08 0x00 0x1c 0x10>;
+			ngpios = <0x10>;
+			interrupt-controller;
+			#interrupt-cells = <0x02>;
+		};
+
+		gpio@10d100c0 {
+			compatible = "zte,zx279133-gpio";
+			reg = <0x00 0x10d100c0 0x00 0x40>;
+			gpio-controller;
+			#gpio-cells = <0x02>;
+			gpio-ranges = <0x08 0x00 0x2c 0x10>;
+			ngpios = <0x10>;
+			phandle = <0x13>;
+		};
+
+		gpio@10d10100 {
+			compatible = "zte,zx279133-gpio";
+			reg = <0x00 0x10d10100 0x00 0x40>;
+			gpio-controller;
+			#gpio-cells = <0x02>;
+			ngpios = <0x10>;
+			phandle = <0x14>;
+		};
+
+		spi@10d0f000 {
+			compatible = "zte,zx279131-spifc";
+			reg = <0x00 0x10d0f000 0x00 0x1000>;
+			interrupts = <0x00 0x0e 0x04>;
+			#address-cells = <0x01>;
+			#size-cells = <0x00>;
+			status = "okay";
+
+			flash@0 {
+				compatible = "spi-nand";
+				reg = <0x00>;
+				spi-max-frequency = <0x17d7840>;
+				spi-rx-bus-width = <0x01>;
+				spi-tx-bus-width = <0x01>;
+
+				partitions {
+					compatible = "fixed-partitions";
+					#address-cells = <0x01>;
+					#size-cells = <0x01>;
+
+					partition@0 {
+						label = "bootrom";
+						reg = <0x00 0x20000>;
+						read-only;
+					};
+
+					partition@20000 {
+						label = "u-boot";
+						reg = <0x20000 0x1e0000>;
+						read-only;
+					};
+
+					partition@200000 {
+						label = "others";
+						reg = <0x200000 0x200000>;
+						read-only;
+					};
+
+					partition@400000 {
+						label = "parameter tags";
+						reg = <0x400000 0x200000>;
+						read-only;
+					};
+
+					partition@600000 {
+						label = "wlan";
+						reg = <0x600000 0x200000>;
+						read-only;
+					};
+
+					partition@800000 {
+						label = "usercfg";
+						reg = <0x800000 0x800000>;
+						read-only;
+					};
+
+					partition@1000000 {
+						label = "framework";
+						reg = <0x1000000 0x1000000>;
+						read-only;
+					};
+
+					partition@2000000 {
+						label = "framework1";
+						reg = <0x2000000 0x1000000>;
+						read-only;
+					};
+
+					partition@3000000 {
+						label = "dbus";
+						reg = <0x3000000 0x600000>;
+						read-only;
+					};
+
+					partition@3600000 {
+						label = "kernel1";
+						reg = <0x3600000 0x2600000>;
+						read-only;
+					};
+
+					partition@5c00000 {
+						label = "kernel2";
+						reg = <0x5c00000 0x2600000>;
+						read-only;
+					};
+
+					partition@8200000 {
+						label = "plugin_data";
+						reg = <0x8200000 0x7d00000>;
+					};
+
+					partition@ff00000 {
+						label = "reserved-tail";
+						reg = <0xff00000 0x100000>;
+						read-only;
+					};
+				};
+			};
+		};
+
+		clock-controller@10e10000 {
+			compatible = "zte,zx279133-topcrm\0syscon";
+			reg = <0x00 0x10e10000 0x00 0x60 0x00 0x10e10080 0x00 0x10>;
+			reg-names = "topcrm\0cpu-pll";
+			clocks = <0x09 0x0a 0x0b 0x0c>;
+			clock-names = "osc25m\0pll-lsp\0pll-1376m\0pll-fpp";
+			#clock-cells = <0x01>;
+			phandle = <0x02>;
+		};
+
+		reset-controller@10e10060 {
+			compatible = "zte,zx296718-reset";
+			reg = <0x00 0x10e10060 0x00 0x04>;
+			#reset-cells = <0x01>;
+		};
+
+		reset-controller@10e10070 {
+			compatible = "zte,zx296718-reset";
+			reg = <0x00 0x10e10070 0x00 0x08>;
+			#reset-cells = <0x01>;
+		};
+
+		syscon@10e10170 {
+			compatible = "zxic,boot-ctrl\0syscon";
+			reg = <0x00 0x10e10170 0x00 0x04>;
+		};
+
+		syscon@10e10208 {
+			compatible = "zte,zx279133-wdt-reset\0syscon";
+			reg = <0x00 0x10e10208 0x00 0x04>;
+			phandle = <0x0f>;
+		};
+
+		pinctrl@10e20000 {
+			compatible = "zte,zx279133-pinctrl";
+			reg = <0x00 0x10e20000 0x00 0x1000>;
+			phandle = <0x08>;
+
+			i2c0-pins {
+				function = "i2c0";
+				pins = "p0-6\0p0-7";
+				phandle = <0x0e>;
+			};
+
+			i2c1-pins {
+				function = "i2c1";
+				pins = "p0-8\0p0-9";
+			};
+
+			pon-ben-pins {
+				function = "pon_ben";
+				pins = "p2-2";
+				phandle = <0x10>;
+			};
+		};
+
+		clock-controller@14f00000 {
+			compatible = "zte,zx279133-lsp1-clk";
+			reg = <0x00 0x14f00000 0x00 0x100>;
+			clocks = <0x02 0x04 0x02 0x03 0x02 0x0b 0x02 0x11>;
+			clock-names = "pclk\0wclk32k\0wclk25m\0wclk100m";
+			#clock-cells = <0x01>;
+			#reset-cells = <0x01>;
+			phandle = <0x0d>;
+		};
+
+		i2c@14f03000 {
+			compatible = "zte,zx279133-i2c";
+			reg = <0x00 0x14f03000 0x00 0x1000>;
+			interrupts = <0x00 0x2b 0x04>;
+			clocks = <0x0d 0x0c 0x0d 0x0d>;
+			clock-names = "pclk\0wclk";
+			resets = <0x0d 0x02>;
+			assigned-clocks = <0x0d 0x0d>;
+			assigned-clock-parents = <0x02 0x0b>;
+			clock-frequency = <0x186a0>;
+			pinctrl-names = "default";
+			pinctrl-0 = <0x0e>;
+			#address-cells = <0x01>;
+			#size-cells = <0x00>;
+			status = "disabled";
+		};
+
+		watchdog@14f09000 {
+			compatible = "zte,zx279133-watchdog";
+			reg = <0x00 0x14f09000 0x00 0x1000>;
+			clocks = <0x0d 0x00 0x0d 0x01>;
+			clock-names = "pclk\0wdtclk";
+			zte,reset-controller = <0x0f>;
+			zte,reset-offset = <0x00>;
+			zte,reset-mask = <0x10>;
+			zte,restart-watchdog;
+			timeout-sec = <0x0a>;
+			status = "disabled";
+		};
+
+		pon@17000000 {
+			compatible = "zte,zx279131-pon";
+			reg = <0x00 0x17000000 0x00 0x1000000 0x00 0x10e40000 0x00 0x10000 0x00 0x10e10000 0x00 0x10000 0x00 0x10e00000 0x00 0x10000 0x00 0x10e20000 0x00 0x10000 0x00 0x10e30000 0x00 0x10000 0x00 0x14f0d000 0x00 0x1000>;
+			reg-names = "pon\0serdes\0topcrm\0sysctrl\0pinmux\0ncspll\0efuse";
+			interrupts = <0x00 0x25 0x04>;
+			pinctrl-names = "default";
+			pinctrl-0 = <0x10>;
+			status = "disabled";
+		};
+
+		ethernet@18000000 {
+			compatible = "zte,zx279131-eth";
+			reg = <0x00 0x18000000 0x00 0x1000000 0x00 0x1a000000 0x00 0x1000000 0x00 0x14f01000 0x00 0x1000 0x00 0x10e10000 0x00 0x1000 0x00 0x14f0d000 0x00 0x1000 0x00 0x17000000 0x00 0x300000>;
+			reg-names = "pp\0sw\0mdio\0topcrm\0efuse\0pon";
+			interrupts = <0x00 0x27 0x04>;
+			clocks = <0x0d 0x09 0x0d 0x08>;
+			clock-names = "mdio_wclk\0mdio_pclk";
+			status = "okay";
+			memory-region = <0x11 0x12>;
+
+			ports {
+				#address-cells = <0x01>;
+				#size-cells = <0x00>;
+
+				port@0 {
+					reg = <0x00>;
+					label = "lan1";
+					phy-addr = <0x0a>;
+				};
+
+				port@1 {
+					reg = <0x01>;
+					label = "lan2";
+					phy-addr = <0x0b>;
+				};
+
+				port@2 {
+					reg = <0x02>;
+					label = "lan3";
+					phy-addr = <0x0c>;
+				};
+
+				port@3 {
+					reg = <0x03>;
+					label = "lan4";
+					phy-addr = <0x0d>;
+				};
+			};
+		};
+
+		usb@16000000 {
+			compatible = "zte,zx279131-dwc3";
+			#address-cells = <0x02>;
+			#size-cells = <0x02>;
+			ranges = <0x00 0x16000000 0x00 0x16000000 0x00 0x10000>;
+			status = "disabled";
+
+			dwc3@16000000 {
+				compatible = "snps,dwc3";
+				reg = <0x00 0x16000000 0x00 0x10000>;
+				interrupts = <0x00 0x29 0x04>;
+				dr_mode = "host";
+				maximum-speed = "super-speed";
+				phy_type = "utmi";
+				snps,hsphy_interface = "utmi";
+				snps,dis_u3_susphy_quirk;
+				snps,dis_u2_susphy_quirk;
+				snps,req_p1p2p3_quirk;
+				snps,del_p1p2p3_quirk;
+				snps,del_phy_power_chg_quirk;
+				snps,tx_de_emphasis_quirk;
+				snps,tx_de_emphasis = [01];
+				tx-fifo-resize;
+				#address-cells = <0x01>;
+				#size-cells = <0x00>;
+
+				port@1 {
+					reg = <0x01>;
+					#trigger-source-cells = <0x00>;
+				};
+			};
+		};
+
+		usb@16100000 {
+			compatible = "zte,zx279131-dwc2";
+			#address-cells = <0x02>;
+			#size-cells = <0x02>;
+			ranges = <0x00 0x16100000 0x00 0x16100000 0x00 0x10000>;
+			status = "disabled";
+
+			dwc2@16100000 {
+				compatible = "zte,zx279131-dwc2-core\0snps,dwc2";
+				reg = <0x00 0x16100000 0x00 0x10000>;
+				interrupts = <0x00 0x2e 0x04>;
+				dr_mode = "host";
+				#address-cells = <0x01>;
+				#size-cells = <0x00>;
+
+				port@1 {
+					reg = <0x01>;
+					#trigger-source-cells = <0x00>;
+				};
+			};
+		};
+
+		pcie@1f000000 {
+			compatible = "zte,zx279131-pcie";
+			device_type = "pci";
+			#address-cells = <0x03>;
+			#size-cells = <0x02>;
+			#interrupt-cells = <0x01>;
+			zte,port-id = <0x00>;
+			linux,pci-domain = <0x00>;
+			max-link-speed = <0x02>;
+			num-lanes = <0x01>;
+			dma-coherent;
+			reg = <0x00 0x1f000000 0x00 0x4000 0x00 0x2c000000 0x00 0x10000 0x00 0x15200000 0x00 0x4000>;
+			reg-names = "dbi\0config\0phy";
+			bus-range = <0x00 0xff>;
+			ranges = <0x82000000 0x00 0x20000000 0x00 0x20000000 0x00 0x8000000>;
+			dma-ranges = <0x2000000 0x00 0x80000000 0x00 0x80000000 0x00 0x20000000>;
+			interrupt-map-mask = <0x00 0x00 0x00 0x07>;
+			interrupt-map = <0x00 0x00 0x00 0x01 0x01 0x00 0x00 0x00 0x3b 0x04 0x00 0x00 0x00 0x02 0x01 0x00 0x00 0x00 0x3b 0x04 0x00 0x00 0x00 0x03 0x01 0x00 0x00 0x00 0x3b 0x04 0x00 0x00 0x00 0x04 0x01 0x00 0x00 0x00 0x3b 0x04>;
+			status = "disabled";
+		};
+
+		pcie@3f000000 {
+			compatible = "zte,zx279131-pcie";
+			device_type = "pci";
+			#address-cells = <0x03>;
+			#size-cells = <0x02>;
+			#interrupt-cells = <0x01>;
+			zte,port-id = <0x01>;
+			linux,pci-domain = <0x01>;
+			max-link-speed = <0x01>;
+			num-lanes = <0x01>;
+			dma-coherent;
+			reg = <0x00 0x3f000000 0x00 0x4000 0x00 0x4c000000 0x00 0x10000 0x00 0x15300000 0x00 0x4000>;
+			reg-names = "dbi\0config\0phy";
+			bus-range = <0x00 0xff>;
+			ranges = <0x82000000 0x00 0x40000000 0x00 0x40000000 0x00 0x8000000>;
+			dma-ranges = <0x2000000 0x00 0x80000000 0x00 0x80000000 0x00 0x20000000>;
+			interrupt-map-mask = <0x00 0x00 0x00 0x07>;
+			interrupt-map = <0x00 0x00 0x00 0x01 0x01 0x00 0x00 0x00 0x4a 0x04 0x00 0x00 0x00 0x02 0x01 0x00 0x00 0x00 0x4a 0x04 0x00 0x00 0x00 0x03 0x01 0x00 0x00 0x00 0x4a 0x04 0x00 0x00 0x00 0x04 0x01 0x00 0x00 0x00 0x4a 0x04>;
+			status = "disabled";
+		};
+	};
+
+	aliases {
+		serial0 = "/soc/serial@10d0d000";
+		led-boot = "/leds/led-power";
+		led-failsafe = "/leds/led-los";
+		led-running = "/leds/led-power";
+		led-upgrade = "/leds/led-power";
+	};
+
+	chosen {
+		stdout-path = "serial0:115200n8";
+		bootargs = "earlycon console=ttyAMA0,115200n8 rdinit=/init ro clk_ignore_unused zwrt_slot=a";
+	};
+
+	memory@80000000 {
+		device_type = "memory";
+		reg = <0x00 0x80000000 0x00 0x20000000>;
+	};
+
+	reserved-memory {
+		#address-cells = <0x02>;
+		#size-cells = <0x02>;
+		ranges;
+
+		pp-pool@9b900000 {
+			reg = <0x00 0x9b900000 0x00 0x1900000>;
+			phandle = <0x11>;
+		};
+
+		pp-rings@9d200000 {
+			reg = <0x00 0x9d200000 0x00 0x300000>;
+			no-map;
+			phandle = <0x12>;
+		};
+
+		buffer@9d500000 {
+			reg = <0x00 0x9d500000 0x00 0x200000>;
+			no-map;
+		};
+
+		buffer@9d700000 {
+			reg = <0x00 0x9d700000 0x00 0x2900000>;
+			no-map;
+		};
+	};
+
+	leds {
+		compatible = "gpio-leds";
+
+		led-power {
+			color = <0x02>;
+			function = "power";
+			gpios = <0x13 0x04 0x01>;
+			default-state = "on";
+		};
+
+		led-pon {
+			color = <0x02>;
+			function = "pon";
+			gpios = <0x14 0x0b 0x01>;
+		};
+
+		led-los {
+			color = <0x01>;
+			function = "fault";
+			gpios = <0x15 0x05 0x01>;
+		};
+
+		led-wan {
+			color = <0x02>;
+			function = "wan";
+			gpios = <0x13 0x03 0x01>;
+		};
+
+		led-phone {
+			color = <0x02>;
+			function = "phone";
+			gpios = <0x14 0x09 0x01>;
+		};
+	};
+
+	keys {
+		compatible = "gpio-keys-polled";
+		poll-interval = <0x14>;
+
+		reset {
+			label = "reset";
+			linux,code = <0x198>;
+			gpios = <0x16 0x0a 0x01>;
+			debounce-interval = <0x3c>;
+		};
+	};
+};
